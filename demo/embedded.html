@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-chat — embedded mode, two teams</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0; padding: 28px;
+    font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #f4f5f7; color: #1a1a1a;
+  }
+  @media (prefers-color-scheme: dark) { body { background: #0b0d10; color: #e6e8eb; } }
+
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.lede { margin: 0 0 24px; color: #6b7280; max-width: 62ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px; }
+  .pane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .pane h2 { font-size: 13px; font-weight: 600; margin: 0; color: #6b7280; }
+  .pane code { font-size: 12px; color: #9099a6; }
+  agent-chat { height: 620px; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "echarts": "/vendor/echarts.js",
+    "tabulator": "/vendor/tabulator.js",
+    "marked": "/vendor/marked.js",
+    "dompurify": "/vendor/dompurify.js",
+    "@openuidev/lang-core": "/vendor/openui-lang.js"
+  }
+}
+</script>
+</head>
+<body>
+
+<h1>Two teams. Same web component. Different UI.</h1>
+<p class="lede">
+  Embedded mode — the element inline in a page rather than floating over it. Nothing below
+  differs except <code>endpoint</code> and <code>catalog</code>. The Platform agent can draw a
+  <code>ServiceGrid</code>, the Data agent cannot, and neither can emit HTML.
+  For the floating widget with its connect screen, see <a href="/">the app demo</a>.
+</p>
+
+<div class="grid">
+  <section class="pane">
+    <h2>Platform Team</h2>
+    <code>catalog=../catalogs/platform.js · endpoint=/api/platform</code>
+    <agent-chat
+      endpoint="/api/platform"
+      catalog="../catalogs/platform.js"
+      heading="Platform Team"
+      subheading="services · environments · health"
+      greeting="Ask me about our services, environment drift, or open incidents."
+      placeholder="What services do we run?">
+    </agent-chat>
+  </section>
+
+  <section class="pane">
+    <h2>Data Team</h2>
+    <code>catalog=../catalogs/data.js · endpoint=/api/data</code>
+    <agent-chat
+      endpoint="/api/data"
+      catalog="../catalogs/data.js"
+      heading="Data Team"
+      subheading="pipelines · freshness · contracts"
+      theme="dark"
+      greeting="Ask me about pipeline runs or dataset freshness."
+      placeholder="How did orders_daily run this week?">
+    </agent-chat>
+  </section>
+</div>
+
+<script type="module">
+  import '../src/agent-chat.js';
+  document.addEventListener('agent-chat:action', (e) => console.log('action:', e.detail));
+</script>
+
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acme Console — a team's own app</title>
+<style>
+  /* This app is light, always — it does not follow the OS. The component does
+     follow the page by default; `theme="light"` on the widget pins it to match. */
+  :root { color-scheme: light; --line: #e5e7eb; --panel: #fff; --dim: #6b7280; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #ffffff; color: #1a1a1a;
+  }
+
+  main { padding: 32px 28px 120px; max-width: 1100px; }
+
+  /* The page starts empty: nothing but this, centred in the viewport.
+     Everything else here is drawn by the assistant. */
+  .empty {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; text-align: center; color: var(--dim); padding: 24px;
+    pointer-events: none;   /* it covers the viewport; it must not eat the icon's clicks */
+  }
+  .empty svg { width: 34px; height: 34px; opacity: .35; }
+  .empty p { margin: 0; font-size: 14px; max-width: 42ch; line-height: 1.6; }
+  body[data-answer] .empty { display: none; }
+
+  /* The region the agent draws into. */
+  #workspace { display: none; }
+  body[data-answer] #workspace { display: block; }
+
+  .hint {
+    position: fixed; right: 100px; bottom: 40px; z-index: 10;
+    background: #1a1a1a; color: #fff; font-size: 13px; padding: 9px 13px; border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.2); max-width: 230px; line-height: 1.45;
+  }
+  .hint::after {
+    content: ""; position: absolute; right: -5px; bottom: 14px;
+    width: 10px; height: 10px; background: #1a1a1a; transform: rotate(45deg);
+  }
+  @media (max-width: 620px) { .hint { display: none; } }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "echarts": "/vendor/echarts.js",
+    "tabulator": "/vendor/tabulator.js",
+    "marked": "/vendor/marked.js",
+    "dompurify": "/vendor/dompurify.js",
+    "@openuidev/lang-core": "/vendor/openui-lang.js"
+  }
+}
+</script>
+</head>
+<body>
+
+<main>
+  <!-- Nothing here until the assistant draws something. -->
+  <div class="empty" id="empty">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"
+            stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="12" cy="12" r="4.2" fill="currentColor"/>
+    </svg>
+    <p>Ask the assistant a question. Its answer is drawn on this page.</p>
+  </div>
+
+  <!-- The agent renders here, and nothing else does. No title, no toolbar:
+       the answer is the content. -->
+  <section id="workspace" aria-live="polite"></section>
+</main>
+
+<div class="hint" id="hint">
+  First visit? Click the agent to pick which assistant serves this app.
+</div>
+
+<!-- This is the entire integration. -->
+<script type="module" src="../src/agent-widget.js"></script>
+<agent-chat-widget discover="/api/teams" surface-target="#workspace" theme="light"></agent-chat-widget>
+
+<script type="module">
+  const widget = document.querySelector('agent-chat-widget');
+  const hint = document.getElementById('hint');
+
+  widget.addEventListener('agent-chat-widget:connected', (e) => {
+    console.log('connected:', e.detail);
+    hint.textContent = 'Connected. Ask it about your services or environments.';
+  });
+
+  // Fires each time the agent draws into the page. This is the seam where the
+  // host decides what "render into my app" means — here, take over the page.
+  // Fires as soon as the agent has a root component — the surface then fills in
+  // while the model is still writing it. This is the seam where the host
+  // decides what "render into my app" means; here, take over the page.
+  document.addEventListener('agent-chat:surface', () => {
+    document.body.dataset.answer = 'true';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.addEventListener('agent-chat:message', (e) => {
+    if (e.detail.role === 'user') return;
+
+    // Only once the turn is finished does the panel step off the answer it drew.
+    // Closing on the first component would hide the reply still streaming in.
+    if (document.body.dataset.answer) setTimeout(() => { widget.open = false; }, 600);
+  });
+
+  // Any host can intercept a catalog Button before it round-trips to the agent.
+  // Call preventDefault() to handle the action yourself — navigate, open a modal,
+  // hit your own API. Here we just log it and let it through.
+  document.addEventListener('agent-chat:action', (e) => {
+    console.log('action:', e.detail.action, e.detail.payload);
+  });
+
+  // Handy while developing: ?reset clears the saved connection.
+  if (new URLSearchParams(location.search).has('reset')) {
+    localStorage.removeItem(`agent-chat:${location.origin}`);
+  }
+</script>
+
+</body>
+</html>
